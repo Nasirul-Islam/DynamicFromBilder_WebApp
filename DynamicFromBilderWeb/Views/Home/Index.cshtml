@@ -1,0 +1,193 @@
+﻿@{
+    ViewBag.Title = "Dynamic Form Builder";
+}
+
+<h2>Dynamic Form Builder</h2>
+
+<form id="dynamicForm" method="post">
+    <!-- Form Title -->
+    <div class="mb-3">
+        <label for="formTitle" class="form-label">Form Title</label>
+        <input type="text" class="form-control" id="formTitle" name="FormTitle" placeholder="Enter form title">
+    </div>
+
+    <hr />
+
+    <!-- Dynamic Fields Container -->
+    <div id="formFieldsContainer"></div>
+
+    <br />
+
+    <!-- Action Buttons -->
+    <button type="button" class="btn btn-primary" id="addField">Add</button>
+    <button type="submit" class="btn btn-success" id="submitForm">Submit</button>
+    <button type="reset" class="btn btn-warning">Clear</button>
+</form>
+
+<script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+@section Scripts {
+
+    <script>
+        let fieldTypes = [];
+
+        // Load FieldTypes from API
+        function loadFieldTypes() {
+            return $.ajax({
+                url: "http://localhost:5064/api/AllFormFields",
+                method: "GET",
+                success: function (data) {
+                    fieldTypes = data;
+                },
+                error: function (xhr, status, error) {
+                    console.error("Error loading field types:", error);
+                }
+            });
+        }
+
+        // Create dropdown HTML from API data
+        function createFieldTypeDropdown() {
+            let select = $('<select name="FieldTypes" class="form-select field-type"></select>');
+            fieldTypes.forEach(ft => {
+                select.append(`<option value="${ft.inputType.toLowerCase()}">${ft.inputType}</option>`);
+            });
+            return select;
+        }
+
+        // Add new field card
+        $("#addField").click(function () {
+            let container = $("#formFieldsContainer");
+
+            let fieldCard = $(`
+                <div class="card mb-3 p-3 border-primary">
+                    <div class="d-flex flex-column gap-2">
+
+                        <!-- Field Type -->
+                        <div>
+                            <label class="form-label">Select Field Type</label>
+                            <div class="field-type-wrapper"></div>
+                        </div>
+
+                        <!-- Label Input -->
+                        <div>
+                            <label class="form-label">Field Label</label>
+                            <input type="text" name="FieldLabels" class="form-control" placeholder="Enter field label">
+                        </div>
+
+                        <!-- Required Checkbox -->
+                        <div class="form-check">
+                            <input type="checkbox" name="IsRequired" class="form-check-input">
+                            <label class="form-check-label">Required</label>
+                        </div>
+
+                        <!-- Dropdown/Checkbox Options (hidden by default) -->
+                        <div class="options-wrapper d-none">
+                            <label class="form-label options-label">Options</label>
+                            <input type="text" name="Options" class="form-control" placeholder="Enter options (comma separated)">
+                        </div>
+
+                        <!-- Remove Button -->
+                        <button type="button" class="btn btn-danger btn-sm remove-btn align-self-end">Remove</button>
+                    </div>
+                </div>
+            `);
+
+            // Inject dropdown from API data
+            fieldCard.find(".field-type-wrapper").append(createFieldTypeDropdown());
+
+            container.append(fieldCard);
+        });
+
+        // Show/Hide options input for dropdown/checkbox
+        $(document).on("change", ".field-type", function () {
+            let selectedType = $(this).val();
+            let optionsWrapper = $(this).closest(".card").find(".options-wrapper");
+            let optionsLabel = optionsWrapper.find(".options-label");
+
+            if (selectedType === "dropdown") {
+                optionsWrapper.removeClass("d-none");
+                optionsLabel.text("Dropdown Options");
+            }
+            else if (selectedType === "checkbox") {
+                optionsWrapper.removeClass("d-none");
+                optionsLabel.text("Checkbox Options");
+            }
+            else {
+                optionsWrapper.addClass("d-none");
+                optionsWrapper.find("input").val("");
+            }
+        });
+
+        // Remove field
+        $(document).on("click", ".remove-btn", function () {
+            $(this).closest(".card").remove();
+        });
+
+        // Submit handler
+        $("#submitForm").click(function (e) {
+            e.preventDefault(); // prevent page reload
+
+            // Form title
+            let formTitle = $("#formTitle").val();
+
+            let fields = [];
+
+            $("#formFieldsContainer .card").each(function () {
+                let type = $(this).find("select[name='FieldTypes']").val();
+                let label = $(this).find("input[name='FieldLabels']").val();
+                let isRequired = $(this).find("input[name='IsRequired']").is(":checked") ? "1" : "0";
+
+                let options = "";
+                if (type === "dropdown" || type === "checkbox") {
+                    options = $(this).find("input[name='Options']").val();
+                }
+
+                let fieldObj = {
+                    type: type,
+                    label: label,
+                    isRequired: isRequired,
+                    options: options
+                };
+
+                fields.push(fieldObj);
+            });
+            
+            console.log("fields data:", fields);
+
+            // Final payload
+            let payload = {
+                title: formTitle,
+                fields: fields
+            };
+
+            console.log("Payload to send:", payload);
+
+            // Send to API
+            $.ajax({
+                url: "http://localhost:5064/api/SaveForm",
+                method: "POST",
+                contentType: "application/json",
+                data: JSON.stringify(payload),
+                success: function (response) {
+                    alert("Form saved successfully!");
+                    // Clear dynamic fields after success
+                    $("#formFieldsContainer").empty();
+
+                    // clear form title too
+                    $("#formTitle").val("");
+
+                    console.log(response);
+                },
+                error: function (xhr, status, error) {
+                    console.error("Error saving form:", error);
+                    alert("Error saving form.");
+                }
+            });
+        });
+
+        // Load FieldTypes on page load
+        $(document).ready(function () {
+            loadFieldTypes();
+        });
+    </script>
+
+}

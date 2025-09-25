@@ -1,0 +1,40 @@
+﻿@model List<FormModel>
+
+@{
+    ViewBag.Title = "Forms Grid";
+}
+
+<h2>Forms Grid</h2>
+
+@if (!string.IsNullOrEmpty(ViewBag.Error))
+{
+    <div class="alert alert-danger">@ViewBag.Error</div>
+}
+else if (Model == null || !Model.Any())
+{
+    <div class="alert alert-info">No forms available.</div>
+}
+else
+{
+    <table class="table table-bordered">
+        <thead>
+            <tr>
+                <th>Title</th>
+                <th>Preview</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var form in Model)
+            {
+                <tr>
+                    <td>@form.Title</td>
+                    <td>
+                        <a href="@Url.Action("Preview", "Home", new { id = form.FormId })" class="btn btn-primary btn-sm">
+                            Preview
+                        </a>
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+}

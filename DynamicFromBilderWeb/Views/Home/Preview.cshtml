@@ -1,0 +1,117 @@
+﻿@{
+    ViewBag.Title = ViewBag.FormTitle ?? "Form Preview";
+}
+
+<h2>@ViewBag.Title</h2>
+
+<div id="formContainer">
+    <!-- The dynamic form will be rendered here -->
+</div>
+
+<div id="errorMessage" class="alert alert-danger" style="display:none;"></div>
+
+<button id="submitBtn" class="btn btn-success" style="display:none;">Submit</button>
+
+@section Scripts {
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jquery/3.6.0/jquery.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jquery-validate/1.19.5/jquery.validate.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jquery-validate/1.19.5/additional-methods.min.js"></script>
+
+    <script>
+        $(document).ready(function () {
+            var formId = @((ViewBag.FormId != null) ? ViewBag.FormId : 0);
+            if (!formId) return;
+
+            $.ajax({
+                url: "http://localhost:5064/api/Form/" + formId,
+                type: "GET",
+                success: function (data) {
+                    if (!data || !data.fieldsJson) {
+                        $("#errorMessage").text("No fields found for this form.").show();
+                        return;
+                    }
+
+                    var fields = typeof data.fieldsJson === "string" ? JSON.parse(data.fieldsJson) : data.fieldsJson;
+                    var formHtml = '<form id="dynamicForm">';
+
+                    fields.forEach(function (field) {
+                        formHtml += '<div class="mb-3">';
+
+                        // Label with red asterisk if required
+                        var labelText = field.Label;
+                        if (field.IsRequired == "1") {
+                            labelText += ' <span style="color:red">*</span>';
+                        }
+                        formHtml += `<label class="form-label">${labelText}</label>`;
+
+                        switch (field.Type.toLowerCase()) {
+                            case "text":
+                                formHtml += `<input type="text" name="${field.Label}" class="form-control" ${field.IsRequired=="1"?"required":""} />`;
+                                break;
+
+                            case "email":
+                                formHtml += `<input type="email" name="${field.Label}" class="form-control" ${field.IsRequired=="1"?"required":""} />`;
+                                break;
+
+                            case "dropdown":
+                                var options = field.Options.split(',');
+                                formHtml += `<select name="${field.Label}" class="form-select" ${field.IsRequired=="1"?"required":""}>`;
+                                options.forEach(opt => {
+                                    formHtml += `<option value="${opt.trim()}">${opt.trim()}</option>`;
+                                });
+                                formHtml += '</select>';
+                                break;
+
+                            case "checkbox":
+                                var checkOptions = field.Options.split(',');
+                                checkOptions.forEach((opt, idx) => {
+                                    formHtml += `
+                                        <div class="form-check">
+                                            <input class="form-check-input" type="checkbox" name="${field.Label}" id="${field.Label}_${idx}" value="${opt.trim()}" />
+                                            <label class="form-check-label" for="${field.Label}_${idx}">${opt.trim()}</label>
+                                        </div>`;
+                                });
+                                break;
+
+                            default:
+                                formHtml += `<input type="text" name="${field.Label}" class="form-control" ${field.IsRequired=="1"?"required":""} />`;
+                                break;
+                        }
+
+                        formHtml += '</div>';
+                    });
+
+                    formHtml += '</form>';
+                    $("#formContainer").html(formHtml);
+                    $("#submitBtn").show();
+
+                    // Initialize jQuery Validation
+                    $("#dynamicForm").validate({
+                        errorClass: "text-danger",
+                        errorPlacement: function(error, element) {
+                            if (element.prop("type") === "checkbox") {
+                                error.insertAfter(element.closest(".form-check"));
+                            } else {
+                                error.insertAfter(element);
+                            }
+                        },
+                        submitHandler: function(form) {
+                            alert("Form submitted successfully!");
+                            return false; // prevent actual submission 
+                        }
+                    });
+
+                    // submit button
+                    $("#submitBtn").click(function () {
+                        $("#dynamicForm").submit();
+                    });
+
+                },
+                error: function (xhr) {
+                    $("#errorMessage").text("Failed to load form. " + xhr.statusText).show();
+                    console.log(xhr);
+                }
+            });
+        });
+    </script>
+}
